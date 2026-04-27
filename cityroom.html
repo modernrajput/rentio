@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RENTIO - Final Clean Version</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/feather-icons"></script>
+
+<!-- ✅ Firebase v8 (Stable) -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+</head>
+
+<body class="bg-gray-100 font-sans">
+
+<!-- SIDEBAR -->
+<div class="fixed left-0 top-0 h-full w-64 bg-white shadow p-4">
+<h1 class="text-2xl font-bold text-blue-600 mb-6">RENTIO</h1>
+<ul class="space-y-3 cursor-pointer">
+<li onclick="showSection('dashboard')">Dashboard</li>
+<li onclick="showSection('rooms')">Rooms</li>
+<li onclick="showSection('addRoom')">Add Room</li>
+<li onclick="showSection('admin')">Admin Panel</li>
+<li onclick="showSection('chat')">Chat</li>
+<li onclick="showSection('payments')">Payments</li>
+<li onclick="logout()" class="text-red-500">Logout</li>
+</ul>
+</div>
+
+<div class="ml-64 p-6">
+
+<!-- AUTH -->
+<div id="auth" class="text-center">
+<input id="email" placeholder="Email" class="border p-2 m-2"><br>
+<input id="password" type="password" placeholder="Password" class="border p-2 m-2"><br>
+<button onclick="signup()" class="bg-green-500 text-white px-4 py-2">Signup</button>
+<button onclick="login()" class="bg-blue-500 text-white px-4 py-2">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+<h2 class="text-2xl font-bold">Dashboard</h2>
+<p>Welcome to RENTIO 🚀</p>
+</div>
+
+<!-- ADD ROOM -->
+<div id="addRoom" class="hidden">
+<h2>Add Room</h2>
+<input id="title" placeholder="Title" class="border p-2 m-2">
+<input id="price" placeholder="Price" class="border p-2 m-2">
+<input id="image" placeholder="Image URL" class="border p-2 m-2">
+<button onclick="addRoom()" class="bg-green-500 text-white px-3 py-1">Add</button>
+</div>
+
+<!-- ROOMS -->
+<div id="rooms" class="hidden grid grid-cols-3 gap-4"></div>
+
+<!-- ADMIN -->
+<div id="admin" class="hidden">
+<h2 class="text-xl font-bold">Admin Panel</h2>
+<div id="adminRooms"></div>
+</div>
+
+<!-- CHAT -->
+<div id="chat" class="hidden">
+<h2>Chat</h2>
+<div id="messages" class="border h-40 overflow-y-scroll mb-2"></div>
+<input id="msg" placeholder="Message" class="border p-2">
+<button onclick="sendMessage()" class="bg-blue-500 text-white px-2">Send</button>
+</div>
+
+<!-- PAYMENT -->
+<div id="payments" class="hidden">
+<h2>Payment</h2>
+<button onclick="pay()" class="bg-purple-500 text-white px-4 py-2">Pay ₹500</button>
+</div>
+
+</div>
+
+<script>
+feather.replace();
+
+// 🔥 Firebase Config (ADD YOURS)
+const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  authDomain: "YOUR_DOMAIN",
+  projectId: "YOUR_ID",
+};
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// AUTH
+function signup(){
+  auth.createUserWithEmailAndPassword(email.value,password.value)
+  .then(()=>alert('Signup Success'))
+  .catch(e=>alert(e.message));
+}
+
+function login(){
+  auth.signInWithEmailAndPassword(email.value,password.value)
+  .then(()=>alert('Login Success'))
+  .catch(e=>alert(e.message));
+}
+
+function logout(){auth.signOut();}
+
+// AUTH STATE
+auth.onAuthStateChanged(user=>{
+  if(user){
+    auth.style.display='none';
+    showSection('dashboard');
+    loadRooms();
+    loadAdmin();
+    loadChat();
+  }else{
+    document.getElementById('auth').style.display='block';
+  }
+});
+
+// NAV
+function showSection(id){
+  ['dashboard','rooms','addRoom','admin','chat','payments'].forEach(s=>{
+    document.getElementById(s).style.display='none';
+  });
+  document.getElementById(id).style.display='block';
+}
+
+// ADD ROOM
+function addRoom(){
+  db.collection('rooms').add({
+    title:title.value,
+    price:price.value,
+    image:image.value
+  });
+  alert('Room Added');
+}
+
+// LOAD ROOMS
+function loadRooms(){
+  db.collection('rooms').onSnapshot(snap=>{
+    let html='';
+    snap.forEach(doc=>{
+      let d=doc.data();
+      html+=`<div class="bg-white p-2 shadow">
+        <img src="${d.image}">
+        <h3>${d.title}</h3>
+        <p>₹${d.price}</p>
+      </div>`;
+    });
+    rooms.innerHTML=html;
+  });
+}
+
+// ADMIN
+function loadAdmin(){
+  db.collection('rooms').onSnapshot(snap=>{
+    let html='';
+    snap.forEach(doc=>{
+      let d=doc.data();
+      html+=`<div>${d.title} ₹${d.price}
+      <button onclick="deleteRoom('${doc.id}')" class="bg-red-500 text-white">Delete</button></div>`;
+    });
+    adminRooms.innerHTML=html;
+  });
+}
+
+function deleteRoom(id){db.collection('rooms').doc(id).delete();}
+
+// CHAT
+function sendMessage(){
+  db.collection('chat').add({text:msg.value});
+  msg.value='';
+}
+
+function loadChat(){
+  db.collection('chat').onSnapshot(snap=>{
+    let html='';
+    snap.forEach(doc=>{html+=`<p>${doc.data().text}</p>`});
+    messages.innerHTML=html;
+  });
+}
+
+// PAYMENT
+function pay(){alert('Payment Successful ₹500');}
+
+</script>
+
+</body>
+</html>
